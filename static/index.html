@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Городские маршруты · Проверка API</title>
+<link rel="icon" href="data:,">
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#f1f5f6;color:#18354a;font:16px/1.45 system-ui,sans-serif}
+main {max-width:1080px;margin:auto;padding:22px}
+header,nav {display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+h1 {font-size:26px;letter-spacing:-.6px;margin:0}
+a {color:#0a6760}
+button {border:0;border-radius:6px;background:#07675f;color:white;font:inherit;padding:8px 16px;cursor:pointer}
+button:disabled {opacity:.65}
+#panel {height:58vh;min-height:410px;position:relative;transform:translateZ(0);overflow:hidden;border:1px solid #ccdadc;border-radius:6px;background:white}
+#result {margin:16px 0;padding:12px 18px;background:white;border-left:4px solid #078579}
+p {margin:6px 0}
+small {color:#526877}
+ol {margin:6px 0;padding-left:24px}
+</style>
+<main>
+<header><h1>Городские маршруты</h1>
+<nav><a href="/docs">Swagger UI</a><button id="run">Проверить запросы</button></nav></header>
+<div id="result" aria-live="polite">Запустите проверку, затем выберите запрос на вкладке Network.</div>
+<div id="panel"><div id="network" style="height:100%"></div></div>
+<p><small>Eruda DevTools · Для просмотра заголовков и ответа выберите строку запроса.</small></p>
+</main>
+<script src="/static/eruda.js"></script>
+<script>
+if (window.eruda) {
+  eruda.init({container:document.getElementById("network"),inline:true,tool:["network"]});
+  eruda.show("network");
+}
+const run = document.getElementById("run");
+const result = document.getElementById("result");
+const paths = ["/routes", "/routes?limit=2", "/routes?city=Москва&limit=2", "/routes/1", "/routes/999"];
+run.onclick = async () => {
+  run.disabled = true;
+  try {
+    const data = [];
+    for (const path of paths) {
+      const response = await fetch(path);
+      const body = await response.json();
+      if (!response.ok && response.status !== 404) throw Error(response.status);
+      data.push(body);
+    }
+    const [all, first, filtered, route, missing] = data;
+    const summary = document.createElement("strong");
+    summary.textContent = "Москва · первые два маршрута из " + all.filter(r=>r.city==="Москва").length;
+    const list = document.createElement("ol");
+    for (const r of filtered) {
+      const row = document.createElement("li");
+      row.textContent = r.name + " — " + r.stops.join(" → ") + " (" + r.budget_min + " мин)";
+      list.append(row);
+    }
+    const detail = document.createElement("small");
+    detail.textContent = "Всего: " + all.length + " · Без фильтра: № " + first.map(r=>r.id).join(", ") +
+      " · № 1: " + route.name + " · № 999: " + (missing.detail || missing.name);
+    result.replaceChildren(summary, list, detail);
+  } catch (err) {
+    result.textContent = "Не удалось завершить проверку. " + err.message;
+  } finally {
+    run.disabled = false;
+  }
+};
+</script>
+</html>
